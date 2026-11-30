@@ -56,6 +56,7 @@ import { splitTerminalPaneWithInheritedCwd } from '@/components/terminal-pane/la
 import { reorderTabInGroup } from '@/runtime/workspace-layout/commands/tab-group-layout-owner-commands'
 import { updateWebRuntimePaneLayout } from '@/runtime/hosted-terminals/actions/web-runtime-pane-layout-update'
 import { useTabGroupTabCloseCommands } from '@/components/tab-group/workspace-model/useTabGroupTabCloseCommands'
+import { subscribeRuntimeHostConnectionState } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { BROWSER_CLIENT_HOSTING_RUNTIME_CAPABILITIES } from '../../../../shared/browser/client-hosting/browser-client-hosting-eligibility'
 
 const layoutOwner = vi.hoisted(() => ({ isMain: false }))
@@ -223,7 +224,7 @@ function harness() {
     expect(found).toHaveLength(1)
     return found[0]!
   }
-  const draw = (body: object, type = 'snapshot') =>
+  const draw = (body: ReturnType<typeof frame>, type = 'snapshot') =>
     act(() => tabStream().onResponse({ id: 's', ok: true, result: { type, ...body } }))
   return { sent, local, streams, placements, tabStream, draw }
 }
@@ -313,7 +314,11 @@ async function enterView(host: ReturnType<typeof harness>, drawn = frame()) {
   return window
 }
 
-async function sends(host: ReturnType<typeof harness>, method: string, params: object) {
+async function sends(
+  host: ReturnType<typeof harness>,
+  method: string,
+  params: Record<string, unknown>
+) {
   await vi.waitFor(() =>
     expect(host.sent).toContainEqual({
       selector: VIEW,
@@ -497,6 +502,18 @@ describe("a teammate's workspace, viewed as one more of their devices", () => {
       window.unmount()
     }
   )
+
+  it('reads their workspace’s host as reached, as a device of theirs reaches it, with no status entry', async () => {
+    const host = harness()
+    ownerOnHome()
+    const window = await enterView(host)
+    // What a chat's outage card and send gate read: no reconnecting card over a chat in K.
+    const states: string[] = []
+    subscribeRuntimeHostConnectionState(VIEW, (state) => states.push(state))()
+    expect(states).toEqual(['connected'])
+    expect([...readRuntimeStatuses().keys()]).not.toContain(VIEW)
+    window.unmount()
+  })
 
   it('enters an empty workspace creating nothing, and leaves when the list is refused or ends', async () => {
     const host = harness()
