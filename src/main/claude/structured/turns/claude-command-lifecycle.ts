@@ -31,7 +31,8 @@ function isTerminalState(state: unknown): state is keyof typeof UNSTARTED_VERDIC
 export function observeClaudeCommandLifecycle(
   session: ClaudeSession,
   message: Record<string, unknown>,
-  onSettledLate?: ClaudeLateDispatchSettlement
+  onSettledLate?: ClaudeLateDispatchSettlement,
+  current = false
 ): void {
   const commandUuid = readClaudeFrameString(message, 'command_uuid')
   // Echoed sends leave both lists and cannot be rejected here.
@@ -42,6 +43,11 @@ export function observeClaudeCommandLifecycle(
     return
   }
   const state = message.state
+  if (current && !waiter.retired && (state === 'queued' || state === 'started')) {
+    const received = waiter.providerReceived
+    waiter.providerReceived = undefined
+    received?.()
+  }
   if (state === 'started' || (state === 'queued' && waiter.commandLifecycle !== 'started')) {
     // Redelivery can emit queued again after started.
     waiter.commandLifecycle = state

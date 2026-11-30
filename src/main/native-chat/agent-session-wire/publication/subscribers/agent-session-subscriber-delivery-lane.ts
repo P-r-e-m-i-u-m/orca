@@ -32,6 +32,7 @@ type LaneEntry =
   | { kind: 'catch-up'; since: number; catchUp: SubscriberCatchUp }
   | { kind: 'background-tasks'; since: number }
   | { kind: 'live-text'; since: number; liveText: SubscriberLiveText }
+  | { kind: 'receipt'; since: number; run: () => void }
 
 export type SubscriberDeliveryLaneRunners = {
   catchUp: (catchUp: SubscriberCatchUp) => Promise<unknown>
@@ -77,6 +78,17 @@ export class SubscriberDeliveryLane {
   /** Catch-ups and refreshes never merge across ordered work: it may reset what they read from. */
   ordered(run: () => Promise<unknown>): void {
     this.add({ kind: 'ordered', since: this.runners.now(), run })
+  }
+
+  receipt(run: () => void, restate = false): void {
+    const index = this.pending.findIndex((entry) => entry.kind === 'receipt')
+    if (this.stopped.aborted || (index >= 0 && !restate)) {
+      return
+    }
+    if (index >= 0) {
+      this.pending.splice(index, 1)
+    }
+    this.add({ kind: 'receipt', since: this.runners.now(), run })
   }
 
   catchUp(next: SubscriberCatchUp): void {
@@ -214,7 +226,9 @@ export class SubscriberDeliveryLane {
           await this.run(entry)
         }
       } catch (error) {
-        this.runners.failed(error)
+        if (entry.kind !== 'receipt') {
+          this.runners.failed(error)
+        }
       } finally {
         this.active = undefined
         this.delivering = undefined
@@ -222,9 +236,10 @@ export class SubscriberDeliveryLane {
     }
   }
 
-  private run(entry: LaneEntry): Promise<unknown> {
+  private run(entry: LaneEntry): Promise<unknown> | void {
     switch (entry.kind) {
       case 'ordered':
+      case 'receipt':
         return entry.run()
       case 'catch-up':
         return this.runners.catchUp(entry.catchUp)

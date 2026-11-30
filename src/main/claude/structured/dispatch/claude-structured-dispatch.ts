@@ -9,7 +9,10 @@ import {
   waitForReplay
 } from './claude-structured-dispatch-waiters'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentSessionDispatchOutcome } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type {
+  AgentSessionDispatchOutcome,
+  StructuredAgentSessionAdapter
+} from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { ClaudeDispatchWaiter, ClaudeSession } from '../claude-structured-session-state'
 import type { ClaudeLateDispatchSettlement } from '../turns/claude-replay-turn-resolution'
 import {
@@ -30,6 +33,7 @@ import {
 import type { AgentJournalDispatchRejection } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import {
   claudeUnwrittenUserMessageError,
+  claudeUserMessageFailedBeforeWriter,
   claudeUserMessageWasProvablyUnwritten
 } from '../../sdk-transport/claude-agent-sdk-user-message-queue'
 import { AgentSessionPreDispatchError } from '../../../native-chat/agent-session-wire/operations/structured-agent-session-operation-settlement'
@@ -135,6 +139,7 @@ export async function dispatchClaudeTurn(
     sentUuid?: string
     signal?: AbortSignal
     admitFreshInput?: StructuredAgentSessionAdmitFreshInput
+    providerReceipt?: Parameters<StructuredAgentSessionAdapter['dispatch']>[0]['providerReceipt']
   },
   beforeDispatch?: () => Promise<{ steers: boolean }>
 ): Promise<AgentSessionDispatchOutcome> {
@@ -158,6 +163,8 @@ export async function dispatchClaudeTurn(
         )
       : randomUUID())
   const renamesSession = claudeDispatchRenamesSession(content)
+  const { providerReceipt } = input
+  const previouslyUsed = providerReceipt?.claudeUuidUsed
   const arm = () => {
     session.historyCatchUp?.abort()
     ++session.dispatchSequence
@@ -171,6 +178,12 @@ export async function dispatchClaudeTurn(
     )
     if (renamesSession) {
       replay.waiter.renamesSession = true
+    }
+    if (providerReceipt && !previouslyUsed) {
+      providerReceipt.claudeUuidUsed = true
+      const { waiter } = replay
+      waiter.receiptActive = true
+      waiter.providerReceived = providerReceipt.arm(() => waiter.receiptActive === true)
     }
     return replay
   }
@@ -241,6 +254,9 @@ export async function dispatchClaudeTurn(
       return { state: 'rejected', ...claudeWriteFailureRejection(error) }
     }
     const waiter = replay.waiter
+    if (providerReceipt && !previouslyUsed && claudeUserMessageFailedBeforeWriter(error)) {
+      providerReceipt.claudeUuidUsed = false
+    }
     if (waiter.settledUuid) {
       const uuid = await replay.promise
       if (uuid) {

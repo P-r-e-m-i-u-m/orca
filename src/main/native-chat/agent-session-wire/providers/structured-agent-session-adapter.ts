@@ -229,6 +229,10 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     onInputPreparation?: () => void
     /** Checkpoint between choice application and execution-evidence capture. */
     onExecutionSnapshot?: () => void
+    providerReceipt?: {
+      arm: (active?: () => boolean) => (() => void) | undefined
+      claudeUuidUsed: boolean
+    }
   }): Promise<AgentSessionDispatchOutcome>
   /** Narrow declared rewind per session; agent supplies the resting-session answer. */
   rewindSupport?(sessionId: string, agent?: string): AgentSessionRewindSupport

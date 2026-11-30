@@ -11,11 +11,12 @@ export const STRUCTURED_AGENT_SESSION_LIVE_TEXT_SHOWN_METHOD = defineMethod({
   name: 'agentSession.liveTextShown',
   permission: 'workspace',
   params: LiveTextShownParams,
-  handler: (params) => {
+  handler: (params, ctx) => {
     setLiveTextViewerShown(
       liveTextViewerKey(params.sessionId, params.viewerId),
       params.shown,
-      params.seq
+      params.seq,
+      ctx.clientId === 'desktop-renderer' && params.providerReceivedRestate === true
     )
     return { ok: true as const }
   }

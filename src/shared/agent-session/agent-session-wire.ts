@@ -143,9 +143,14 @@ export type AgentSessionJournalBatch = {
   submissions: AgentJournalSubmission[]
 }
 
+export type AgentSessionProviderReceived =
+  | { full: number[] }
+  | { add?: number[]; remove?: number[] }
+
 export type AgentSessionSubscribeEvent =
   | ({
       type: 'snapshot'
+      providerReceived?: AgentSessionProviderReceived
       sessionId: string
       page: AgentSessionHistoryPage
       fence: number
@@ -159,6 +164,7 @@ export type AgentSessionSubscribeEvent =
     } & AgentSessionFrameFields)
   | ({
       type: 'batch'
+      providerReceived?: AgentSessionProviderReceived
       sessionId: string
       batch: AgentSessionJournalBatch
       /** Optional so mixed-version cursors retain the ownership fence. */

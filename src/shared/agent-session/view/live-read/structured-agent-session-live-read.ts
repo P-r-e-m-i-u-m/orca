@@ -1,6 +1,7 @@
 import type { AgentJournalCursor } from '../../journal/agent-session-journal-identity'
 import type { AgentSessionSubscribeEvent } from '../../agent-session-wire'
 import * as coalescing from './structured-agent-session-coalescer'
+import { isProviderReceivedOnly } from './agent-session-provider-received'
 import {
   type AgentSessionTextAppendCapabilities,
   createAgentSessionTextAppendReader
@@ -55,8 +56,14 @@ export function startStructuredAgentSessionLiveRead(args: {
   subscribeRetryNow: (retryNow: () => void) => () => void
   /** The exact-command credit latch's view of each open and frame. */
   credit?: StructuredAgentSessionLiveReadCredit
+  providerReceived?: (
+    event: Extract<AgentSessionSubscribeEvent, { type: 'snapshot' | 'batch' }>
+  ) => void
+  clearProviderReceived?: () => void
 }): {
   captureHistoryReadGuard: () => () => boolean
+  heldTerminal: (id: string) => boolean
+  restateReceipts: () => void
   dispose: () => void
 } {
   let stopped = false
@@ -90,6 +97,7 @@ export function startStructuredAgentSessionLiveRead(args: {
     connected = false
     // Flush before marking contact lost or buffered frames would appear to restore contact.
     coalescer.flush()
+    args.clearProviderReceived?.()
     requestReader.invalidate()
     args.onContactLost()
     reconnectScheduler.schedule()
@@ -153,6 +161,17 @@ export function startStructuredAgentSessionLiveRead(args: {
     ) {
       return
     }
+    const withHint = 'providerReceived' in received ? received : undefined
+    if (withHint && isProviderReceivedOnly(withHint)) {
+      if (openingFrameGeneration === 0) {
+        args.providerReceived?.(withHint)
+      }
+      return
+    }
+    if ('providerReceived' in received) {
+      const { providerReceived: _hint, ...ordinary } = received
+      received = ordinary
+    }
     const event = readTextAppends ? readTextAppends(received) : received
     if (!event) {
       replaceStream(eventOpenGeneration)
@@ -165,6 +184,7 @@ export function startStructuredAgentSessionLiveRead(args: {
       reconnectScheduler.noteDelivered()
     }
     if (event.type === 'snapshot' || event.type === 'reset') {
+      args.clearProviderReceived?.()
       requestReader.invalidate()
       coalescer.flush()
       if (!isCurrentOpenGeneration(eventOpenGeneration)) {
@@ -188,12 +208,14 @@ export function startStructuredAgentSessionLiveRead(args: {
       coalescer.flush()
       if (isCurrentOpenGeneration(eventOpenGeneration)) {
         args.applyEvent(event, { opensSubscription: true })
+        if (withHint) args.providerReceived?.(withHint)
         requestReader.observe(event.currentRequests)
       }
       return
     }
     shouldStopCoalescedEvent = captureHistoryReadGuard()
     coalescer.push(event)
+    if (withHint) args.providerReceived?.(withHint)
     if (event.type !== 'end' && event.currentRequests?.sessionId === args.sessionId) {
       requestReader.observe(event.currentRequests)
     }
@@ -208,6 +230,7 @@ export function startStructuredAgentSessionLiveRead(args: {
     }
     opening = true
     coalescer.flush()
+    args.clearProviderReceived?.()
     if (stopped) {
       opening = false
       return
@@ -305,6 +328,8 @@ export function startStructuredAgentSessionLiveRead(args: {
   }
   return {
     captureHistoryReadGuard,
+    heldTerminal: coalescer.heldTerminal,
+    restateReceipts: asks.restateReceipts,
     dispose: () => {
       stopped = true
       requestReader.invalidate()

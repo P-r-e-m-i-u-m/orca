@@ -46,7 +46,7 @@ export async function beginStructuredAgentSessionInputHandover(
   let recorder = deps.recordRanOptions?.(sessionId, binding.fence)
   const ownsInput = () => deps.sessions.get(sessionId) === session
   const isBound = () => deps.sessions.get(sessionId) === session && session.child === binding
-  const isCurrent = () => isBound() && !binding.close
+  const isCurrent = (child = binding) => ownsInput() && session.child === child && !child.close
   const toolsRefresh = async () =>
     (await deps.launchToolsRefreshDue?.(sessionId, next.clientMessageId)) ?? 'not-due'
   const toolsDue = async () => (await toolsRefresh()) === 'due'
@@ -84,6 +84,8 @@ export async function beginStructuredAgentSessionInputHandover(
       failureTextContext: failureTextContext,
       record: () => deps.record(sessionId),
       turnContext: deps.turnContext,
+      ...(deps.providerReceipts ? { providerReceipts: deps.providerReceipts } : {}),
+      captureReceiptChild: () => isCurrent.bind(undefined, binding),
 
       admitFreshInput: async (enqueue, signal, prepare, kind = 'fresh') => {
         let admission: StructuredAgentSessionInputAdmission | undefined

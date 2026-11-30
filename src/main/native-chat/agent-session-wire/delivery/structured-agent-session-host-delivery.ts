@@ -132,6 +132,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
     activityChanged: (id) => sessions.get(id)?.workChanged?.(),
     sessions,
     adapter: deps.adapter,
+    providerReceipts: input.clientDelivery.subscribers.providerReceipts,
     agents: deps.agents,
     serialize: input.serialize,
     trackStart: input.trackStart,

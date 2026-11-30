@@ -29,6 +29,7 @@ import type { SubscriberDeliveryRetention } from './agent-session-subscriber-del
 import { SubscriberLanes } from './agent-session-subscriber-lane-runners'
 import { trackSubscriberRetention } from './agent-session-subscriber-retention'
 import { AgentSessionPromptSuggestionDelivery } from './agent-session-prompt-suggestion-delivery'
+import { AgentSessionProviderReceipts } from './agent-session-provider-received'
 
 // Advance subscriber cursors independently, sending resets or reducer-projected batches as needed.
 
@@ -42,6 +43,9 @@ export class AgentSessionSubscribers {
     fail: (subscriber, error) => this.fail(subscriber, error)
   })
   private readonly bySession = new Map<string, Map<string, Subscriber>>()
+  readonly providerReceipts = new AgentSessionProviderReceipts((subscriber) =>
+    this.scheduleProviderReceived(subscriber)
+  )
   private readonly forkMarkers = new ForkMarkerSubscriptions(
     () => this.deliveryPort(),
     (id) => this.subscribers(id),
@@ -86,6 +90,9 @@ export class AgentSessionSubscribers {
     const liveCursor = journal.cursor()
     const subscriber: Subscriber = {
       ...fields,
+      emit: fields.providerReceivedCap
+        ? (event) => fields.emit(event, () => this.providerReceipts.decorate(subscriber, event))
+        : fields.emit,
       readForkMarker: () => this.hooks.readForkMarker?.(fields.sessionId),
       cursor: input.cursor ?? { epoch: liveCursor.epoch, sequence: 0 },
       boundedFrames: input.boundedFrames === true,
@@ -95,13 +102,20 @@ export class AgentSessionSubscribers {
     const session = this.bySession.get(input.sessionId) ?? new Map<string, Subscriber>()
     subscriber.stopped = this.lanes.of(subscriber).stopped
     const replaced = session.get(input.id)
+    this.providerReceipts.join(subscriber)
     if (replaced) {
       this.lanes.clear(replaced)
+      this.providerReceipts.leave(replaced)
     }
     session.set(input.id, subscriber)
     this.bySession.set(input.sessionId, session)
     liveText.noteLiveTextReadersChanged(session)
-    this.viewerShows.watch(subscriber, input.onLiveTextShown)
+    this.viewerShows.watch(subscriber, (set) =>
+      input.onLiveTextShown?.((shown, restate) => {
+        set(shown)
+        if (restate) this.scheduleProviderReceived(subscriber, true)
+      })
+    )
 
     this.forkMarkers.add(subscriber)
     this.enqueue(subscriber, async () => {
@@ -116,10 +130,17 @@ export class AgentSessionSubscribers {
         subscriber.forkMarkerView = JSON.stringify(subscriber.readForkMarker?.())
       }
       await this.sendLiveTail(subscriber, journal, input.fence)
+      if (input.cursor) {
+        this.scheduleProviderReceived(subscriber, true)
+      }
     })
     this.promptSuggestions.opened(subscriber)
     const { sessionId, id } = subscriber
-    return () => this.close(sessionId, id)
+    return () => {
+      if (this.isActive(subscriber)) {
+        this.close(sessionId, id)
+      }
+    }
   }
 
   close(sessionId: string, id: string): void {
@@ -289,6 +310,29 @@ export class AgentSessionSubscribers {
   private isActive = (subscriber: Subscriber): boolean =>
     this.bySession.get(subscriber.sessionId)?.get(subscriber.id) === subscriber
 
+  private scheduleProviderReceived(subscriber: Subscriber, restate = false): void {
+    const post = subscriber.postProviderReceived
+    if (!post) return
+    this.lanes.of(subscriber).receipt(() => {
+      const { cursor, fence, sessionId } = subscriber
+      const providerReceived = this.providerReceipts.read(
+        subscriber,
+        cursor,
+        fence,
+        restate ? 'full' : 'add'
+      )
+      if (providerReceived) {
+        post({
+          type: 'batch',
+          sessionId,
+          batch: emptyAgentSessionBatch(cursor),
+          fence,
+          providerReceived
+        })
+      }
+    }, restate)
+  }
+
   /** Dead transports must not obscure durable mutation outcomes or poison later publications. */
   private async emit(
     subscriber: Subscriber,
@@ -334,6 +378,7 @@ export class AgentSessionSubscribers {
   }
 
   private drop(subscriber: Subscriber): void {
+    this.providerReceipts.leave(subscriber)
     this.lanes.clear(subscriber)
     const session = this.bySession.get(subscriber.sessionId)
     session?.delete(subscriber.id)

@@ -1,4 +1,5 @@
 import { createStructuredAgentSessionReadHydrate } from './structured-agent-session-read-hydrate'
+import { createStructuredProviderReceipts } from './structured-agent-session-provider-received'
 import type { AgentProviderSessionMetadata } from '../../../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { agentProviderSessionsEqual } from '../../../../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
 import {
@@ -39,6 +40,11 @@ export function createReadOwner(
     current: false
   }
   let stopActiveRun: (() => void) | null = null
+  let receiptTransport: ReturnType<typeof startStructuredAgentSessionReadTransport> | undefined
+  const receipts = createStructuredProviderReceipts(
+    (id) => receiptTransport?.heldTerminal(id) === true,
+    () => receiptTransport?.restateReceipts()
+  )
   const retiredHistoryRead = (): boolean => true
   let captureActiveHistoryReadGuard = (): (() => boolean) => retiredHistoryRead
   const activations = new Map<symbol, StructuredAgentSessionReadEffects>()
@@ -69,6 +75,9 @@ export function createReadOwner(
   }
   const apply = (action: StructuredAgentSessionAction): void => {
     const state = reduceStructuredAgentSession(snapshot.state, action, Date.now())
+    if (state.fence !== snapshot.state.fence || state.epoch !== snapshot.state.epoch) {
+      receipts.clear()
+    }
     if (
       state.submissions !== snapshot.state.submissions ||
       state.queuedMessages !== snapshot.state.queuedMessages
@@ -146,6 +155,18 @@ export function createReadOwner(
     const transport = startStructuredAgentSessionReadTransport({
       showsPromptSuggestions: nativeChatShowsPromptSuggestions(effects.getState().settings),
       replyText,
+      clearProviderReceived: receipts.clear,
+      providerReceived: (event) => {
+        const { epoch, fence } = snapshot.state
+        const cursor = event.type === 'batch' ? event.batch.cursor : event.page.cursor
+        if (
+          event.sessionId === sessionId &&
+          (event.fence ?? fence) === fence &&
+          cursor.epoch === epoch
+        ) {
+          receipts.apply(event)
+        }
+      },
       subscribeRetryNow: effects.subscribeRetryNow,
       applyRequests: apply,
       applyEvent: (event, options) => {
@@ -175,7 +196,10 @@ export function createReadOwner(
       target
     })
     captureActiveHistoryReadGuard = transport.captureHistoryReadGuard
+    receiptTransport = target.kind === 'local' ? transport : undefined
     stopActiveRun = () => {
+      receipts.clear()
+      receiptTransport = undefined
       captureActiveHistoryReadGuard = () => retiredHistoryRead
       transport.dispose()
       stopActiveRun = null
@@ -220,6 +244,7 @@ export function createReadOwner(
     }
   }
   owner = {
+    providerReceived: receipts,
     retain: () => {
       adoptStructuredReadOwner(key, owner)
       retained++

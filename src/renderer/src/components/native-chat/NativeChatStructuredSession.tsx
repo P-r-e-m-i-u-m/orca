@@ -6,7 +6,10 @@ import {
 import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimitActions'
 import { useNativeChatHandOff } from './pane/actions/use-native-chat-hand-off'
 import { useNativeChatStructuredPaneNotices } from '@/components/native-chat/messages/notices/use-native-chat-structured-pane-notices'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { getStructuredAgentSessionReadOwner } from './session/structured/read/structured-agent-session-read-owner'
+import { StructuredProviderReceivedContext } from './session/structured/read/structured-agent-session-provider-received'
+import { providerReceivedCap } from '../../../../shared/agent-session/view/live-read/agent-session-provider-received'
 import { useStructuredChatLiveSession } from './session/structured/use-structured-chat-live-session'
 import { NativeChatStructuredPromptCard } from './prompts/NativeChatStructuredPromptCard'
 import { NativeChatComposer } from './composer/NativeChatComposer'
@@ -128,6 +131,15 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     hostOutage === null
   )
   const agentLabel = structuredAgentLabel(props.agent)
+  const { sessionId, target } = props
+  const receiptOwner = getStructuredAgentSessionReadOwner(sessionId, target).providerReceived
+  const cap = target.kind === 'local' ? providerReceivedCap(props.agent) : 0
+  useEffect(() => {
+    if (provisionalLaunch.transportEnabled && cap && receiptOwner) {
+      return receiptOwner.attach(cap, props.agent === 'claude' ? 'Claude' : 'Codex')
+    }
+    return undefined
+  }, [provisionalLaunch.transportEnabled, cap, receiptOwner, props.agent])
   const hostSendGate = useNativeChatHostSendGate(props.target, props.agent, hostOutage)
   const hostHeld = hostSendGate.sendBlockedReason !== null
   const submits = useSubmitReveal(controller, provisionalLaunch.retry, hostHeld, focusComposer)
@@ -257,7 +269,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   const { colorScheme } = surface.appearance
   const paneHeader = nativeChatPaneHeader(props, ownerWorktreeId, colorScheme, handOff)
   const findBar = <NativeChatSurfaceFindBar surface={surface} isVisible={props.isVisible} />
-  return (
+  const content = (
     <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>
       <NativeChatSlackMirrorContext.Provider value={slackMirror}>
         <NativeChatCrewContext.Provider value={crew}>
@@ -410,5 +422,10 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
         </NativeChatCrewContext.Provider>
       </NativeChatSlackMirrorContext.Provider>
     </NativeChatAntigravityAuthProvider>
+  )
+  return (
+    <StructuredProviderReceivedContext.Provider value={receiptOwner ?? null}>
+      {content}
+    </StructuredProviderReceivedContext.Provider>
   )
 }

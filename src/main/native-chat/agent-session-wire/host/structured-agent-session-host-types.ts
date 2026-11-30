@@ -328,6 +328,8 @@ export type StructuredAgentSessionConversationNaming = {
 }
 
 export type AgentSessionHandoverContext = StructuredAgentSessionCommandHandoverContext & {
+  providerReceipts?: AgentSessionProviderReceipts
+  captureReceiptChild?: () => () => boolean
   admitFreshInput?: StructuredAgentSessionAdmitHostInput
   continueInput?: StructuredAgentSessionContinueInput
   acquireAborts?: Pick<StructuredAgentSessionAcquireAborts, 'begin'>
@@ -380,3 +382,4 @@ export type AdmittedMessage = {
 
 export type { StructuredAgentSessionLifetimeContext } from '../termination/structured-agent-session-host-lifetime'
 export type { StructuredAgentSessionAttachContext } from '../acquisition/structured-agent-session-attach-context'
+import type { AgentSessionProviderReceipts } from '../publication/subscribers/agent-session-provider-received'
