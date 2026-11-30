@@ -125,14 +125,12 @@ export class AgentSessionSubscribers {
         await resumeSubscriber(port, subscriber, journal, hostNow, () =>
           this.forkMarkers.refresh(subscriber, journal, true)
         )
+        this.scheduleProviderReceived(subscriber, true)
       } else {
         await publishSubscriberSnapshot(port, subscriber, journal, input.fence, hostNow)
         subscriber.forkMarkerView = JSON.stringify(subscriber.readForkMarker?.())
       }
       await this.sendLiveTail(subscriber, journal, input.fence)
-      if (input.cursor) {
-        this.scheduleProviderReceived(subscriber, true)
-      }
     })
     this.promptSuggestions.opened(subscriber)
     return () => {

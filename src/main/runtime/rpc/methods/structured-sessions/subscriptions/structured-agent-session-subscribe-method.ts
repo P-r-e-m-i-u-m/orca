@@ -1,4 +1,5 @@
 import { defineStreamingMethod } from '../../../core'
+import type { AgentSessionSubscribeEvent } from '../../../../../../shared/agent-session/agent-session-wire'
 import { decorateProviderReceived } from '../../../../../native-chat/agent-session-wire/publication/subscribers/agent-session-provider-received'
 import { providerReceivedCap } from '../../../../../../shared/agent-session/view/live-read/agent-session-provider-received'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
@@ -42,7 +43,8 @@ export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
         : 0
     const appends =
       capabilities?.textAppend === 1 ? sendingTextAppends(emitFrame, capabilities) : null
-    const emit = appends ?? ((event, post = emitFrame) => post(event))
+    const send: (event: AgentSessionSubscribeEvent) => void = emitFrame
+    const emit = appends ?? ((event: AgentSessionSubscribeEvent, post = send) => post(event))
     const subscriptionId = subscriptionIdFor(ctx, params.sessionId)
     // A stream reads; it never keeps an agent alive or starts one.
     let dispose = (): void => {}
@@ -103,7 +105,7 @@ export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
         ? {
             liveTextViewer: viewer,
             liveTextShown: capabilities?.liveTextViewer?.shown === true,
-            onLiveTextShown: (set) => {
+            onLiveTextShown: (set: (shown: boolean, restate?: boolean) => void) => {
               releaseViewer = registerLiveTextViewer(
                 viewer,
                 capabilities?.liveTextViewer?.seq ?? 0,
