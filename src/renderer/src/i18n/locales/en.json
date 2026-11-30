@@ -31046,8 +31046,7 @@
       "shareButton": "Share",
       "viewing": "Viewing {{name}}’s workspace",
       "back": "Back",
-      "backTip": "Back (Esc)",
-      "terminalNotRunning": "This terminal is no longer running."
+      "backTip": "Back (Esc)"
     }
   },
   "plugins": {
