@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
-import type { AgentSessionSubscribeEvent } from '../../../../../../../shared/agent-session/agent-session-wire'
+import type { AgentSessionProviderReceived } from '../../../../../../../shared/agent-session/agent-session-wire'
 import { parseAgentJournalItemKey } from '../../../../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { validProviderReceived } from '../../../../../../../shared/agent-session/view/live-read/agent-session-provider-received'
 
@@ -32,12 +32,8 @@ export function createStructuredProviderReceipts(
       }
     },
     clear,
-    apply(event: AgentSessionSubscribeEvent) {
-      if (!attached || !('providerReceived' in event)) {
-        return
-      }
-      const hint = event.providerReceived
-      if (!hint || !validProviderReceived(hint, cap)) {
+    apply(hint: AgentSessionProviderReceived | undefined) {
+      if (!attached || !hint || !validProviderReceived(hint, cap)) {
         return
       }
       const prior = facts

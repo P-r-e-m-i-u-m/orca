@@ -7,7 +7,6 @@ import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimi
 import { useNativeChatHandOff } from './pane/actions/use-native-chat-hand-off'
 import { useNativeChatStructuredPaneNotices } from '@/components/native-chat/messages/notices/use-native-chat-structured-pane-notices'
 import { useEffect, useRef, useState } from 'react'
-import { getStructuredAgentSessionReadOwner } from './session/structured/read/structured-agent-session-read-owner'
 import { StructuredProviderReceivedContext } from './session/structured/read/structured-agent-session-provider-received'
 import { providerReceivedCap } from '../../../../shared/agent-session/view/live-read/agent-session-provider-received'
 import { useStructuredChatLiveSession } from './session/structured/use-structured-chat-live-session'
@@ -131,9 +130,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     hostOutage === null
   )
   const agentLabel = structuredAgentLabel(props.agent)
-  const { sessionId, target } = props
-  const receiptOwner = getStructuredAgentSessionReadOwner(sessionId, target).providerReceived
-  const cap = target.kind === 'local' ? providerReceivedCap(props.agent) : 0
+  const receiptOwner = controller.providerReceived
+  const cap = props.target.kind === 'local' ? providerReceivedCap(props.agent) : 0
   useEffect(() => {
     if (provisionalLaunch.transportEnabled && cap && receiptOwner) {
       return receiptOwner.attach(cap, props.agent === 'claude' ? 'Claude' : 'Codex')

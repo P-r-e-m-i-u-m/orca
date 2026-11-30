@@ -16,7 +16,9 @@ export const STRUCTURED_AGENT_SESSION_LIVE_TEXT_SHOWN_METHOD = defineMethod({
       liveTextViewerKey(params.sessionId, params.viewerId),
       params.shown,
       params.seq,
-      ctx.clientId === 'desktop-renderer' && params.providerReceivedRestate === true
+      ctx.caller?.kind === 'desktop' &&
+        ctx.clientId === 'desktop-renderer' &&
+        params.providerReceivedRestate === true
     )
     return { ok: true as const }
   }

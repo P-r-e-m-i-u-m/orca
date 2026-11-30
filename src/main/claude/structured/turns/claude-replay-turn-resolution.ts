@@ -30,10 +30,10 @@ export function resolveClaudeReplayTurn(
   session: ClaudeSession,
   message: Record<string, unknown>,
   onSettledLate?: ClaudeLateDispatchSettlement,
-  current = false
+  activeSession?: ClaudeSession
 ): ClaudeReplayTurnOrigin | null {
   if (message.type === 'command_lifecycle') {
-    observeClaudeCommandLifecycle(session, message, onSettledLate, current)
+    observeClaudeCommandLifecycle(session, message, onSettledLate, activeSession === session)
     return null
   }
   if (claudeSessionStateEndsTurn(message)) {

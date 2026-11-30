@@ -269,9 +269,9 @@ async function dispatchSafely(
   isCurrent: () => boolean,
   prepare: (fence: number) => Promise<AgentJournalMessageItem>,
   signal?: AbortSignal,
-  providerReceipt?: NonNullable<
-    Parameters<AgentSessionHandoverContext['adapter']['dispatch']>[0]['providerReceipt']
-  >
+  providerReceipt?: Parameters<
+    AgentSessionHandoverContext['adapter']['dispatch']
+  >[0]['providerReceipt']
 ): Promise<AgentSessionDispatchOutcome> {
   const { admitFreshInput } = ctx
   try {

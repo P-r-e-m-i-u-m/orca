@@ -35,9 +35,11 @@ export function setLiveTextViewerShown(
   restate = false
 ): void {
   viewers.get(viewer)?.forEach((stream) => {
-    if (seq > stream.seq) {
+    if (restate) {
+      stream.set(shown, true)
+    } else if (seq > stream.seq) {
       stream.seq = seq
-      stream.set(shown, restate)
+      stream.set(shown)
     }
   })
 }

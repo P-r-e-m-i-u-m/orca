@@ -112,8 +112,8 @@ export class AgentSessionSubscribers {
     liveText.noteLiveTextReadersChanged(session)
     this.viewerShows.watch(subscriber, (set) =>
       input.onLiveTextShown?.((shown, restate) => {
-        set(shown)
         if (restate) this.scheduleProviderReceived(subscriber, true)
+        else set(shown)
       })
     )
 
@@ -135,11 +135,8 @@ export class AgentSessionSubscribers {
       }
     })
     this.promptSuggestions.opened(subscriber)
-    const { sessionId, id } = subscriber
     return () => {
-      if (this.isActive(subscriber)) {
-        this.close(sessionId, id)
-      }
+      if (this.isActive(subscriber)) this.close(subscriber.sessionId, subscriber.id)
     }
   }
 

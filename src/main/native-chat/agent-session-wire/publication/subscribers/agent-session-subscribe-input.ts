@@ -59,6 +59,7 @@ export type Subscriber = {
   id: string
   emit: AgentSessionSubscriberEmit
   providerReceivedCap?: number
+  providerReceivedRemovals?: Set<number>
   postProviderReceived?: (event: AgentSessionSubscribeEvent) => void
   end?: (cause: unknown) => void
   cursor: AgentJournalCursor

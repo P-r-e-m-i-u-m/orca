@@ -127,7 +127,7 @@ export async function acquireClaudeSession({
           liveSession,
           message,
           (settlement) => settlements.push(settlement),
-          sessions.get(sessionId) === liveSession
+          sessions.get(sessionId)
         )
       : null
     const startsTurn = turnOrigin !== null

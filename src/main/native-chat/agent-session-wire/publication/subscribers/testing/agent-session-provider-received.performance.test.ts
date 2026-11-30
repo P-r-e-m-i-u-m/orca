@@ -223,7 +223,7 @@ it('keeps a Claude UUID veto after a yielded write loses its reply and the reatt
   const successor = session(async () => {}, false)
   await dispatchClaudeTurn(successor, input)
   const frame = { type: 'command_lifecycle', command_uuid: 'same', state: 'queued' }
-  resolveClaudeReplayTurn(successor, frame, undefined, true)
+  resolveClaudeReplayTurn(successor, frame, undefined, successor)
   expect(received).not.toHaveBeenCalled()
   const failed = claudeUnwrittenUserMessageError(takeover)
   const next = {
@@ -235,11 +235,11 @@ it('keeps a Claude UUID veto after a yielded write loses its reply and the reatt
   await expect(dispatchClaudeTurn(unwritten, next)).rejects.toMatchObject({ reason: 'replaced' })
   await dispatchClaudeTurn(successor, next)
   const fresh = { ...frame, command_uuid: 'fresh' }
-  resolveClaudeReplayTurn(successor, fresh, undefined, false)
+  resolveClaudeReplayTurn(successor, fresh, undefined, prior)
   expect(received).not.toHaveBeenCalled()
-  resolveClaudeReplayTurn(successor, fresh, undefined, true)
+  resolveClaudeReplayTurn(successor, fresh, undefined, successor)
   retireClaudeDispatchWaiters(successor)
-  resolveClaudeReplayTurn(successor, fresh, undefined, true)
+  resolveClaudeReplayTurn(successor, fresh, undefined, successor)
   expect(received).toHaveBeenCalledTimes(1)
 })
 

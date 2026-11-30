@@ -164,7 +164,7 @@ export function createReadOwner(
           (event.fence ?? fence) === fence &&
           cursor.epoch === epoch
         ) {
-          receipts.apply(event)
+          receipts.apply(event.providerReceived)
         }
       },
       subscribeRetryNow: effects.subscribeRetryNow,

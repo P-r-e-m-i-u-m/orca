@@ -31,8 +31,9 @@ export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
   handler: async (params, ctx, emitFrame) => {
     const { capabilities } = params
     const host = await requireInstalledHost(ctx, params.sessionId)
+    const desktop = ctx.caller?.kind === 'desktop' && ctx.clientId === 'desktop-renderer'
     const record =
-      ctx.clientId === 'desktop-renderer' && !isBotGroupMemberSession(params.sessionId)
+      desktop && !isBotGroupMemberSession(params.sessionId)
         ? host.deps.store.getConversation(params.sessionId)
         : undefined
     const cap =

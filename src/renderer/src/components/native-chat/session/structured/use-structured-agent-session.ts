@@ -59,6 +59,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
   } = args
   const {
     state,
+    providerReceived,
     stateRef,
     readCurrent,
     loadingOlder,
@@ -264,6 +265,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     hostWork: transportState.hostWork,
     subagentRoster: transportState.subagentRoster,
     messages,
+    providerReceived,
     status: transportEnabled ? state.status : 'ready',
     /** Last send-return reason; failed reads use readRefusal, never raw read error text. */
     error: sends.error,

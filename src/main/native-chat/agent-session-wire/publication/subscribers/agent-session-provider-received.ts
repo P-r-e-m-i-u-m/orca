@@ -43,7 +43,9 @@ export class AgentSessionProviderReceipts {
       return
     }
     const chat = this.chats.get(sessionId) ?? { cap, readers: new Map(), attempts: new Map() }
-    chat.readers.set(subscriber, { adds: new Set(), removes: new Set() })
+    const removes = new Set<number>()
+    subscriber.providerReceivedRemovals = removes
+    chat.readers.set(subscriber, { adds: new Set(), removes })
     this.chats.set(sessionId, chat)
   }
 
@@ -110,20 +112,12 @@ export class AgentSessionProviderReceipts {
     subscriber: Subscriber,
     cursor: AgentJournalCursor,
     fence: number,
-    kind: 'full' | 'add' | 'remove'
+    kind: 'full' | 'add'
   ): AgentSessionProviderReceived | undefined {
     const chat = this.chats.get(subscriber.sessionId)
     const reader = chat?.readers.get(subscriber)
     if (!reader || !chat) {
       return
-    }
-    if (kind === 'remove') {
-      if (!reader.removes.size) {
-        return
-      }
-      const remove = [...reader.removes]
-      reader.removes.clear()
-      return { remove }
     }
     const received: number[] = []
     for (const attempt of kind === 'full' ? chat.attempts.values() : reader.adds) {
@@ -145,11 +139,16 @@ export class AgentSessionProviderReceipts {
   }
 
   decorate(subscriber: Subscriber, event: AgentSessionSubscribeEvent) {
-    if (event.type === 'snapshot') {
-      return this.read(subscriber, event.page.cursor, event.fence, 'full')
-    }
-    if (event.type === 'batch') {
-      return this.read(subscriber, event.batch.cursor, event.fence ?? subscriber.fence, 'remove')
+    switch (event.type) {
+      case 'snapshot':
+        return this.read(subscriber, event.page.cursor, event.fence, 'full')
+      case 'batch': {
+        const pending = subscriber.providerReceivedRemovals
+        if (!pending?.size) return
+        const remove = [...pending]
+        pending.clear()
+        return { remove }
+      }
     }
   }
 }
