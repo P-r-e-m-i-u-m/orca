@@ -88,7 +88,11 @@ export class SubscriberDeliveryLane {
     if (index >= 0) {
       this.pending.splice(index, 1)
     }
-    this.add({ kind: 'receipt', since: this.runners.now(), run })
+    try {
+      this.add({ kind: 'receipt', since: this.runners.now(), run })
+    } catch {
+      // Admission of an optional receipt cannot fail the ordered work around it.
+    }
   }
 
   catchUp(next: SubscriberCatchUp): void {

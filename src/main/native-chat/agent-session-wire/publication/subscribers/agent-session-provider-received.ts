@@ -70,11 +70,7 @@ export class AgentSessionProviderReceipts {
       attempt.received = true
       for (const [subscriber, reader] of chat.readers) {
         reader.adds.add(attempt)
-        try {
-          this.changed(subscriber)
-        } catch {
-          reader.adds.delete(attempt)
-        }
+        this.changed(subscriber)
       }
     }
   }

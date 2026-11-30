@@ -108,7 +108,8 @@ it('restates current facts in stream order through faults, replacement and last 
     stateDirectory: join(fixture.root, SESSION),
     now: () => 42
   })
-  const subscribers = new AgentSessionSubscribers({ now: () => 42 })
+  let failAdmission = false
+  const subscribers = new AgentSessionSubscribers({ now: () => (failAdmission ? fault() : 42) })
   const receipts = subscribers.providerReceipts
   journal.observeCommits(({ publication }) => {
     if (publication) receipts.committed(SESSION, publication)
@@ -162,12 +163,18 @@ it('restates current facts in stream order through faults, replacement and last 
   const replacement = await open('second')
   second.close()
   expect(replacement.events.map(hint)).toContainEqual({ full: [h2] })
-  await journal.resolveDispatch({ clientMessageId: 'send', state: 'unknown', fence: 1 })
+  failAdmission = true
   replacement.restate()
+  failAdmission = false
+  replacement.restate()
+  receipts.committed(SESSION, { resetPrompts: true, items: [], cards: [], receipts: [] })
+  await vi.waitFor(() => expect(replacement.events.map(hint)).toContainEqual({ full: [] }))
+  await journal.resolveDispatch({ clientMessageId: 'send', state: 'unknown', fence: 1 })
   subscribers.snapshot(SESSION, journal, 1)
   await vi.waitFor(() => expect(first.events.map(hint)).toContainEqual({ full: [] }))
   first.close()
   replacement.close()
+  proof?.()
   expect(receipts.hasReaders(SESSION)).toBe(false)
   expect((await open('sole')).events.map(hint)).toContainEqual({ full: [] })
 })
